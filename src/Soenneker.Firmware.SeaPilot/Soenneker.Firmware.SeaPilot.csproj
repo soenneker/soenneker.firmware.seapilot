@@ -46,14 +46,14 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Locks.Files" Version="11.0.29" />
+        <PackageReference Include="Soenneker.Locks.Files" Version="11.0.31" />
         <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.92" />
-        <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.61" PrivateAssets="none" />
-        <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.216" />
-        <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.277" />
-        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.994" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2357" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2811" />
+        <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.63" PrivateAssets="none" />
+        <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.217" />
+        <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.279" />
+        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.995" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2359" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2812" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Soenneker.Firmware.SeaPilot.Tests" />
