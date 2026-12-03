@@ -47,7 +47,7 @@
 
     <ItemGroup>
         <PackageReference Include="Soenneker.Locks.Files" Version="11.0.38" />
-        <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.102" />
+        <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.103" />
         <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.71" PrivateAssets="none" />
         <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.224" />
         <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.288" />
