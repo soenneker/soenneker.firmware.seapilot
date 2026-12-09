@@ -51,9 +51,9 @@
         <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.77" PrivateAssets="none" />
         <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.227" />
         <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.296" />
-        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1005" />
+        <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1006" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2374" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2831" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2832" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Soenneker.Firmware.SeaPilot.Tests" />
