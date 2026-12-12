@@ -52,7 +52,7 @@
         <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.235" />
         <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.303" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1008" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2384" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2385" />
         <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2847" />
     </ItemGroup>
     <ItemGroup>
