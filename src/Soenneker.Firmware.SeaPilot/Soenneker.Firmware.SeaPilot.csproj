@@ -53,7 +53,7 @@
         <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.301" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1007" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2379" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2840" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2841" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Soenneker.Firmware.SeaPilot.Tests" />
