@@ -50,10 +50,10 @@
         <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.116" />
         <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.90" PrivateAssets="none" />
         <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.236" />
-        <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.306" />
+        <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.307" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1010" />
-        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2389" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2852" />
+        <PackageReference Include="Soenneker.Utils.File" Version="11.0.2390" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2853" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Soenneker.Firmware.SeaPilot.Tests" />
