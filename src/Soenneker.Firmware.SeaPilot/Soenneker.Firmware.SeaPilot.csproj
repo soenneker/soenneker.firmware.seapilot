@@ -47,13 +47,13 @@
 
     <ItemGroup>
         <PackageReference Include="Soenneker.Locks.Files" Version="11.0.48" />
-        <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.117" />
+        <PackageReference Include="Soenneker.Compression.Zip" Version="11.0.118" />
         <PackageReference Include="Soenneker.OpenSeaChest.Util" Version="11.0.92" PrivateAssets="none" />
         <PackageReference Include="Soenneker.Playwrights.Extensions.Stealth" Version="11.0.236" />
         <PackageReference Include="Soenneker.Playwrights.Installation" Version="11.0.308" />
         <PackageReference Include="Soenneker.Utils.Directory" Version="11.0.1011" />
         <PackageReference Include="Soenneker.Utils.File" Version="11.0.2390" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2853" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2854" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Soenneker.Firmware.SeaPilot.Tests" />
