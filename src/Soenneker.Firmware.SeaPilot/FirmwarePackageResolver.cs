@@ -77,12 +77,38 @@ public sealed class FirmwarePackageResolver(IZipUtil zipUtil, IFileUtil files, I
     public static bool NeedsUpdate(string installed, string target)
     {
         if (installed.Equals(target, StringComparison.OrdinalIgnoreCase)) return false;
-        Match oldVersion = Regex.Match(installed, @"^([A-Za-z]{1,4})([0-9]{2,8})$", RegexOptions.CultureInvariant);
-        Match newVersion = Regex.Match(target, @"^([A-Za-z]{1,4})([0-9]{2,8})$", RegexOptions.CultureInvariant);
-        if (!oldVersion.Success || !newVersion.Success ||
-            !oldVersion.Groups[1].Value.Equals(newVersion.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
+        if (!TryParseRevision(installed, out ReadOnlySpan<char> oldBranch, out int oldNumber) ||
+            !TryParseRevision(target, out ReadOnlySpan<char> newBranch, out int newNumber) ||
+            !oldBranch.Equals(newBranch, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Cannot establish an automatic upgrade path between these firmware branches.");
-        return long.Parse(newVersion.Groups[2].Value) > long.Parse(oldVersion.Groups[2].Value);
+
+        return newNumber > oldNumber;
+    }
+
+    internal static bool TryParseRevision(string revision, out ReadOnlySpan<char> branch, out int number)
+    {
+        ArgumentNullException.ThrowIfNull(revision);
+        // Preserve the optional final LF accepted by the previous regex end anchor.
+        ReadOnlySpan<char> value = revision.AsSpan();
+        if (value.EndsWith('\n'))
+            value = value[..^1];
+
+        int letters = 0;
+        while (letters < value.Length && letters < 4 && char.IsAsciiLetter(value[letters]))
+            letters++;
+
+        branch = value[..letters];
+        number = 0;
+        if (letters == 0 || value.Length - letters is < 2 or > 8)
+            return false;
+
+        foreach (char digit in value[letters..])
+        {
+            if (!char.IsAsciiDigit(digit))
+                return false;
+            number = number * 10 + (digit - '0');
+        }
+        return true;
     }
 
     public static void ValidateSectorSize(OpenSeaChestDrive drive, string image)
