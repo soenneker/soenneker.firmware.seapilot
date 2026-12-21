@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Soenneker.Firmware.SeaPilot.Dtos;
@@ -41,8 +40,18 @@ public sealed class FirmwareFileStore(IFileUtil fileUtil, IDirectoryUtil directo
         await using FileStream input = fileUtil.OpenRead(source);
         var header = new byte[512];
         int count = await input.ReadAsync(header, cancellationToken);
-        string text = Encoding.UTF8.GetString(header, 0, count).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
-        if (text.StartsWith('<') || text.StartsWith('{') || text.StartsWith('['))
+        // Only ASCII delimiters can start a web document. Skip the same whitespace and UTF-8 BOMs as the text check.
+        ReadOnlySpan<byte> prefix = header.AsSpan(0, count);
+        while (!prefix.IsEmpty)
+        {
+            if (prefix[0] is (byte)' ' or (byte)'\r' or (byte)'\n' or (byte)'\t')
+                prefix = prefix[1..];
+            else if (prefix.StartsWith("\uFEFF"u8))
+                prefix = prefix[3..];
+            else
+                break;
+        }
+        if (prefix is [(byte)'<' or (byte)'{' or (byte)'[', ..])
             throw new InvalidDataException("Seagate returned a web/error document instead of a firmware package.");
         if (Path.GetExtension(filename).Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {

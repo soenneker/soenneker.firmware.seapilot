@@ -2,7 +2,7 @@ using System;
 using Soenneker.Locks.Files;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -32,7 +32,7 @@ public sealed class FirmwarePackageResolver(IZipUtil zipUtil, IFileUtil files, I
         await using (FileStream input = files.OpenRead(package.FilePath))
         await using (var archive = new ZipArchive(input, ZipArchiveMode.Read))
         {
-            entry = SelectPrimaryImage(archive.Entries.Select(e => e.FullName).ToArray());
+            entry = SelectPrimaryImage(archive.Entries, static e => e.FullName);
             revision = GetRevision(entry);
             if (!revision.Equals(GetRevision(package.FilePath), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Package and primary image revisions disagree.");
@@ -58,13 +58,37 @@ public sealed class FirmwarePackageResolver(IZipUtil zipUtil, IFileUtil files, I
 
     public static string SelectPrimaryImage(string[] entries)
     {
-        // Seagate's current image sits directly in firmware/. Nested previous/subrelease images are not upgrade candidates.
-        string[] images = entries.Where(path => path.EndsWith(".lod", StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase)).Where(path =>
-            !path.Contains('\\') && (path.Split('/') is [_, _] parts && parts[0].Equals("firmware", StringComparison.OrdinalIgnoreCase) ||
-                                    !path.Contains('/'))).ToArray();
-        return images.Length == 1 ? images[0] : throw new InvalidDataException("Package must contain exactly one primary raw image at its root or directly in firmware/. Nested previous/subrelease images are excluded.");
+        ArgumentNullException.ThrowIfNull(entries, "source");
+        return SelectPrimaryImage(entries, static path => path);
     }
+
+    private static string SelectPrimaryImage<T>(IReadOnlyList<T> entries, Func<T, string> getPath)
+    {
+        // Seagate's current image sits directly in firmware/. Nested previous/subrelease images are not upgrade candidates.
+        string? image = null;
+        int count = entries.Count;
+        for (int i = 0; i < count; i++)
+        {
+            string path = getPath(entries[i]);
+            if (!path.EndsWith(".lod", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (path.Contains('\\'))
+                continue;
+
+            int slash = path.IndexOf('/');
+            if (slash >= 0 && (!path.AsSpan(0, slash).Equals("firmware", StringComparison.OrdinalIgnoreCase) ||
+                               path.AsSpan(slash + 1).Contains('/')))
+                continue;
+
+            if (image is not null)
+                throw new InvalidDataException(_invalidPackage);
+            image = path;
+        }
+
+        return image ?? throw new InvalidDataException(_invalidPackage);
+    }
+
+    private const string _invalidPackage = "Package must contain exactly one primary raw image at its root or directly in firmware/. Nested previous/subrelease images are excluded.";
 
     public static string GetRevision(string filename)
     {

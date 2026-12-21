@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -97,16 +96,26 @@ public sealed class FirmwareUpdateWriter(
     public static FirmwareVerification Verify(string serial, string target, IReadOnlyList<OpenSeaChestDrive> drives,
         string? model = null)
     {
-        OpenSeaChestDrive[] matches = drives
-                                      .Where(d => string.Equals(d.SerialNumber, serial,
-                                          StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length == 0 || matches.Any(d =>
-                d.DiscoveryError is not null || string.IsNullOrWhiteSpace(d.FirmwareRevision) ||
-                string.IsNullOrWhiteSpace(d.ModelNumber) ||
-                !string.Equals(d.ModelNumber, model ?? matches[0].ModelNumber, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(d.FirmwareRevision, matches[0].FirmwareRevision, StringComparison.OrdinalIgnoreCase)))
+        ArgumentNullException.ThrowIfNull(drives, "source");
+        OpenSeaChestDrive? match = null;
+        int count = drives.Count;
+        for (int i = 0; i < count; i++)
+        {
+            OpenSeaChestDrive drive = drives[i];
+            if (!string.Equals(drive.SerialNumber, serial, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            match ??= drive;
+            if (drive.DiscoveryError is not null || string.IsNullOrWhiteSpace(drive.FirmwareRevision) ||
+                string.IsNullOrWhiteSpace(drive.ModelNumber) ||
+                !string.Equals(drive.ModelNumber, model ?? match.ModelNumber, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(drive.FirmwareRevision, match.FirmwareRevision, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Drive is missing or its identity/revision cannot be verified.");
+        }
+
+        if (match is null)
             throw new InvalidOperationException("Drive is missing or its identity/revision cannot be verified.");
         return new FirmwareVerification
-            { SerialNumber = serial, TargetRevision = target, ObservedRevision = matches[0].FirmwareRevision! };
+            { SerialNumber = serial, TargetRevision = target, ObservedRevision = match.FirmwareRevision! };
     }
 }

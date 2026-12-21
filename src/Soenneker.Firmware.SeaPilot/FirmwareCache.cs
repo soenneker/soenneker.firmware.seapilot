@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
+using System.Buffers;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Soenneker.Firmware.SeaPilot.Dtos;
@@ -141,7 +142,7 @@ public sealed class FirmwareCache(
     private string GetDirectory(string filename, string digest)
     {
         // Both content and filename are part of the identity; same-name revisions can coexist.
-        if (digest.Length != 64 || !digest.All(char.IsAsciiHexDigit))
+        if (digest.Length != 64 || digest.AsSpan().ContainsAnyExcept(_hexDigits))
             throw new InvalidDataException("Invalid cache digest.");
         string key =
             Convert.ToHexStringLower(
@@ -149,22 +150,45 @@ public sealed class FirmwareCache(
         return Path.Combine(Root, digest.ToLowerInvariant(), key);
     }
 
+    private static readonly SearchValues<char> _hexDigits = SearchValues.Create("0123456789ABCDEFabcdef");
+
+    private static bool HasSerial(FirmwareCacheEntry entry, string serial)
+    {
+        ArgumentNullException.ThrowIfNull(entry.Serials);
+        if (string.Equals(entry.Firmware.SerialNumber, serial, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        foreach (string candidate in entry.Serials)
+            if (string.Equals(candidate, serial, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+        return false;
+    }
+
     private async Task WriteReceipt(FirmwareDownload download, CancellationToken cancellationToken, FirmwareRemoteIdentity? identity = null)
     {
         string receipt = Path.Combine(Path.GetDirectoryName(download.FilePath)!, "receipt.json");
-        var serials = new List<string>();
+        FirmwareCacheEntry? previous = null;
         if (await fileUtil.Exists(receipt, cancellationToken))
         {
-            FirmwareCacheEntry? previous = JsonUtil.Deserialize(await fileUtil.Read(receipt, cancellationToken: cancellationToken),
+            previous = JsonUtil.Deserialize(await fileUtil.Read(receipt, cancellationToken: cancellationToken),
                 SeaPilotJsonContext.Default.FirmwareCacheEntry);
-            if (previous is not null) serials.AddRange(previous.Serials.Append(previous.Firmware.SerialNumber));
         }
-        serials.Add(download.Firmware.SerialNumber);
+        List<string> serials;
+        if (previous is null)
+            serials = [download.Firmware.SerialNumber];
+        else
+        {
+            previous.Serials.Add(previous.Firmware.SerialNumber);
+            previous.Serials.Add(download.Firmware.SerialNumber);
+            serials = previous.Serials.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
         var entry = new FirmwareCacheEntry
         {
             RemoteIdentity = identity,
             Firmware = download.Firmware, Filename = Path.GetFileName(download.FilePath), Length = download.Length,
-            Sha256 = download.Sha256, Serials = serials.Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            Sha256 = download.Sha256, Serials = serials
         };
         await fileUtil.WriteAtomically(receipt,
             JsonUtil.Serialize(entry, SeaPilotJsonContext.Default.FirmwareCacheEntry),
@@ -188,7 +212,7 @@ public sealed class FirmwareCache(
             if (!Path.GetFullPath(receipt).Equals(Path.Combine(directory, "receipt.json"),
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 throw new InvalidDataException("Cache identity does not match its directory.");
-            if (serial is not null && !entry.Serials.Append(entry.Firmware.SerialNumber).Contains(serial, StringComparer.OrdinalIgnoreCase)) return null;
+            if (serial is not null && !HasSerial(entry, serial)) return null;
             binary = Path.Combine(directory, entry.Filename);
             if (!await fileUtil.Exists(binary, cancellationToken))
                 return null;
