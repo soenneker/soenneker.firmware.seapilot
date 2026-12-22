@@ -12,6 +12,22 @@ namespace Soenneker.Firmware.SeaPilot.Tests;
 public sealed class FirmwareDownloadProgressTests(Host host) : HostedUnitTest(host)
 {
     [Test]
+    public void NewDownloadClearsPreviousSkipDecision()
+    {
+        var progress = new FirmwareDownloadProgress(Resolve<ILogger<FirmwareDownloadProgress>>(true), "SERIAL", "SN04");
+        using var skipped = JsonDocument.Parse("""{"guid":"a","suggestedFilename":"Exos-SN04.zip"}""");
+        using var next = JsonDocument.Parse("""{"guid":"b","suggestedFilename":"Exos-SN05.zip"}""");
+        using var first = JsonDocument.Parse("""{"guid":"a","receivedBytes":10,"totalBytes":10,"state":"completed"}""");
+        using var second = JsonDocument.Parse("""{"guid":"b","receivedBytes":20,"totalBytes":20,"state":"completed"}""");
+        progress.OnBegin(null, skipped.RootElement);
+        progress.OnProgress(null, first.RootElement);
+        if (progress.ReceivedBytes != 0) throw new Exception("Skipped download reported progress.");
+        progress.OnBegin(null, next.RootElement);
+        progress.OnProgress(null, second.RootElement);
+        if (progress.ReceivedBytes != 20 || progress.Percentage != 100) throw new Exception("New download was ignored.");
+    }
+
+    [Test]
     public void ReportsOnlyKnownRevisionAndMatchingDownloadProgress()
     {
         if (!FirmwareDownloadProgress.DescribeRevision("Exos-SN05.zip", "SN04").Contains("SN04 -> offered SN05") ||
