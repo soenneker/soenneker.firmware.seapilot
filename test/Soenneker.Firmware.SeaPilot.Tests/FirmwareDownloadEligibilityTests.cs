@@ -1,3 +1,6 @@
+using Soenneker.Utils.MemoryStream;
+using Microsoft.Extensions.Logging.Abstractions;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -7,6 +10,8 @@ namespace Soenneker.Firmware.SeaPilot.Tests;
 
 public sealed class FirmwareDownloadEligibilityTests
 {
+    private static readonly IFileUtil _files = new Soenneker.Utils.File.FileUtil(NullLogger<Soenneker.Utils.File.FileUtil>.Instance, new MemoryStreamUtil());
+
     [Test]
     [Arguments("SN04", "package-SN04.zip", true)]
     [Arguments("sn04", "package-SN04.zip", true)]
@@ -43,7 +48,7 @@ public sealed class FirmwareDownloadEligibilityTests
     public async Task CancelsRealBrowserTransferBeforeBodyCompletes()
     {
         using IPlaywright playwright = await Playwright.CreateAsync();
-        Skip.Unless(File.Exists(playwright.Chromium.ExecutablePath), "Install Chromium for browser integration tests.");
+        Skip.Unless(await _files.Exists(playwright.Chromium.ExecutablePath), "Install Chromium for browser integration tests.");
         await using var server = new LocalFirmwareServer(slow: true);
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new() { Headless = true, Channel = "chromium" });
         await using IBrowserContext context = await browser.NewContextAsync(new() { AcceptDownloads = true });

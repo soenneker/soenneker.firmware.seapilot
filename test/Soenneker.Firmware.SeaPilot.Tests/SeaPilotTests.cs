@@ -1,3 +1,5 @@
+using Soenneker.Utils.Directory.Abstract;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Threading;
@@ -62,7 +64,7 @@ public sealed class SeaPilotTests(Host host) : HostedUnitTest(host)
         foreach (FirmwareRelease release in lookup.Releases) Console.WriteLine($"{release.Title}: {release.DownloadUri}");
         string directory = Environment.GetEnvironmentVariable("SEAPILOT_TEST_DOWNLOAD_DIRECTORY") ?? Path.Combine(Path.GetTempPath(), $"seapilot-{Guid.NewGuid()}");
         FirmwareDownload download = await util.DownloadLatestFirmware(serial!, directory);
-        if (!File.Exists(download.FilePath) || download.Length <= 0 || download.Sha256.Length != 64) throw new Exception("Incomplete download.");
+        if (!await Resolve<IFileUtil>(true).Exists(download.FilePath) || download.Length <= 0 || download.Sha256.Length != 64) throw new Exception("Incomplete download.");
         Console.WriteLine($"Downloaded: {download.FilePath}\nBytes: {download.Length}\nSHA256: {download.Sha256}");
     }
 
@@ -84,7 +86,7 @@ public sealed class SeaPilotTests(Host host) : HostedUnitTest(host)
         try { await Resolve<ISeaPilot>(true).DownloadFirmware(release, destination, deadline.Token); }
         catch (IOException exception) when (exception.Message.Contains("instead of a firmware download", StringComparison.Ordinal))
         {
-            if (Directory.Exists(destination)) throw new Exception("A web page created download output.");
+            if (await Resolve<IDirectoryUtil>(true).Exists(destination)) throw new Exception("A web page created download output.");
             return;
         }
         throw new Exception("Expected immediate rejection of the web page.");
@@ -118,7 +120,7 @@ public sealed class SeaPilotTests(Host host) : HostedUnitTest(host)
         try { await util.DownloadFirmware(lookup.Releases[0], destination, cancellation.Token); }
         catch (OperationCanceledException)
         {
-            if (Directory.Exists(destination) && Directory.GetFiles(destination).Length != 0)
+            if (await Resolve<IDirectoryUtil>(true).Exists(destination) && Directory.GetFiles(destination).Length != 0)
                 throw new Exception("Cancellation left partial output.");
             return;
         }

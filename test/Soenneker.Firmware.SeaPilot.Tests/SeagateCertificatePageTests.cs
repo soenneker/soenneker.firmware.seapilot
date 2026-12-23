@@ -1,3 +1,6 @@
+using Soenneker.Utils.MemoryStream;
+using Microsoft.Extensions.Logging.Abstractions;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -7,6 +10,8 @@ namespace Soenneker.Firmware.SeaPilot.Tests;
 
 public sealed class SeagateCertificatePageTests
 {
+    private static readonly IFileUtil _files = new Soenneker.Utils.File.FileUtil(NullLogger<Soenneker.Utils.File.FileUtil>.Instance, new MemoryStreamUtil());
+
     [Test]
     public async Task ReadsOnlyExactOfferingVersionWithoutDownloading()
     {
@@ -14,7 +19,7 @@ public sealed class SeagateCertificatePageTests
         Uri certificate = SeagateCertificatePage.GetPageUri(uri)!;
         if (certificate.Query != "?key=123") throw new Exception("Download action was retained.");
         using IPlaywright playwright = await Playwright.CreateAsync();
-        Skip.Unless(File.Exists(playwright.Chromium.ExecutablePath), "Install Chromium for certificate parsing tests.");
+        Skip.Unless(await _files.Exists(playwright.Chromium.ExecutablePath), "Install Chromium for certificate parsing tests.");
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new() { Headless = true });
         IPage page = await browser.NewPageAsync();
         var downloaded = false;

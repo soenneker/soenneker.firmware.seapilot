@@ -99,23 +99,23 @@ public sealed class FirmwareCacheTests(Host host) : HostedUnitTest(host)
     {
         var cache = Resolve<FirmwareCache>(true);
         string root = Path.Combine(Path.GetTempPath(), $"seapilot-content-{Guid.NewGuid()}");
-        Directory.CreateDirectory(root);
+        await Resolve<IDirectoryUtil>(true).Create(root);
         try
         {
             var first = new FirmwareRelease { SerialNumber = $"A{Random.Shared.NextInt64(1, long.MaxValue)}", Title = "Firmware",
                 DownloadUri = new Uri("https://apps1.seagate.com/first.zip") };
             var second = first with { SerialNumber = first.SerialNumber + "B", DownloadUri = new Uri("https://apps1.seagate.com/second.zip") };
             string source = Path.Combine(root, "source.bin");
-            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await Resolve<IFileUtil>(true).Write(source, [1, 2, 3, 4]);
             FirmwareDownload old = await cache.Store(source, "same.bin", first, default);
             if (await cache.Find(second, "same.bin", default) is not null) throw new Exception("Name collision reused old bytes.");
-            await File.WriteAllBytesAsync(source, [5, 6, 7, 8]);
+            await Resolve<IFileUtil>(true).Write(source, [5, 6, 7, 8]);
             FirmwareDownload current = await cache.Store(source, "same.bin", second, default);
             if (old.FilePath == current.FilePath || old.Sha256 == current.Sha256) throw new Exception("Different content overwrote old package.");
             if ((await cache.Find(second, "same.bin", default))?.Sha256 != current.Sha256) throw new Exception("Wrong offering replayed.");
             if ((await cache.Find(first, "same.bin", default))?.Sha256 != old.Sha256) throw new Exception("First offering was lost.");
         }
-        finally { Directory.Delete(root, true); }
+        finally { await Resolve<IDirectoryUtil>(true).Delete(root); }
     }
 
     [Test]
@@ -127,14 +127,14 @@ public sealed class FirmwareCacheTests(Host host) : HostedUnitTest(host)
         string source = Path.Combine(Path.GetTempPath(), $"seapilot-reissue-{Guid.NewGuid()}.bin");
         try
         {
-            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await Resolve<IFileUtil>(true).Write(source, [1, 2, 3, 4]);
             await cache.Store(source, "reissued.bin", firmware, default);
-            await File.WriteAllBytesAsync(source, [5, 6, 7, 8]);
+            await Resolve<IFileUtil>(true).Write(source, [5, 6, 7, 8]);
             await cache.Store(source, "reissued.bin", firmware, default);
             if (await cache.Find(firmware, "reissued.bin", default) is not null)
                 throw new Exception("An ambiguous URL replayed arbitrary historical bytes.");
         }
-        finally { File.Delete(source); }
+        finally { await Resolve<IFileUtil>(true).Delete(source); }
     }
 
 }

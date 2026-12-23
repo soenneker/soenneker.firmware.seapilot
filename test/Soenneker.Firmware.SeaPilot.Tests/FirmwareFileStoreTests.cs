@@ -1,3 +1,5 @@
+using Soenneker.Utils.Directory.Abstract;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -17,28 +19,28 @@ public sealed class FirmwareFileStoreTests(Host host) : Soenneker.Tests.HostedUn
     public async Task SavesExactBytesAndChecksumWithoutOverwriting()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"seapilot-test-{Guid.NewGuid()}");
-        Directory.CreateDirectory(directory);
+        await Resolve<IDirectoryUtil>(true).Create(directory);
         try
         {
             string source = Path.Combine(directory, "input.zip");
             await using (ZipArchive archive = await ZipFile.OpenAsync(source, ZipArchiveMode.Create))
             await using (Stream stream = await archive.CreateEntry("firmware.lod").OpenAsync()) stream.Write([1, 2, 3, 4]);
-            byte[] bytes = await File.ReadAllBytesAsync(source);
+            byte[] bytes = await Resolve<IFileUtil>(true).ReadToBytes(source);
             string output = Path.Combine(directory, "output");
             FirmwareDownload result = await Resolve<FirmwareFileStore>(true).Save(source, "firmware.zip", output, Release(), 10000, default);
             if (result.Sha256 != Convert.ToHexStringLower(SHA256.HashData(bytes)) || result.Length != bytes.Length ||
-                !(await File.ReadAllBytesAsync(result.FilePath)).SequenceEqual(bytes)) throw new Exception("Downloaded bytes or checksum changed.");
-            await File.WriteAllTextAsync(result.FilePath, "existing content");
+                !(await Resolve<IFileUtil>(true).ReadToBytes(result.FilePath)).SequenceEqual(bytes)) throw new Exception("Downloaded bytes or checksum changed.");
+            await Resolve<IFileUtil>(true).Write(result.FilePath, "existing content");
             try { await Resolve<FirmwareFileStore>(true).Save(source, "firmware.zip", output, Release(), 10000, default); }
             catch (IOException)
             {
-                if (await File.ReadAllTextAsync(result.FilePath) != "existing content" || Directory.GetFiles(output).Length != 1)
+                if (await Resolve<IFileUtil>(true).Read(result.FilePath) != "existing content" || Directory.GetFiles(output).Length != 1)
                     throw new Exception("Existing file changed or a partial file leaked.");
                 return;
             }
             throw new Exception("Overwrote an existing file.");
         }
-        finally { Directory.Delete(directory, true); }
+        finally { await Resolve<IDirectoryUtil>(true).Delete(directory); }
     }
 
     [Test]
@@ -57,7 +59,7 @@ public sealed class FirmwareFileStoreTests(Host host) : Soenneker.Tests.HostedUn
         {
             string source = Path.Combine(directory, "source");
             string output = Path.Combine(directory, "output");
-            await File.WriteAllTextAsync(source, content);
+            await Resolve<IFileUtil>(true).Write(source, content);
             try { await Resolve<FirmwareFileStore>(true).Save(source, filename, output, Release(), maximum, default); }
             catch (InvalidDataException)
             {

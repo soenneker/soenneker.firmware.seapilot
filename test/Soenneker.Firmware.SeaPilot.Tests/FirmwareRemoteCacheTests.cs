@@ -1,3 +1,4 @@
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -21,23 +22,23 @@ public sealed class FirmwareRemoteCacheTests(Host host) : HostedUnitTest(host)
         var filename = $"test-{Guid.NewGuid()}-SN06.bin";
         try
         {
-            await File.WriteAllBytesAsync(source, [1, 2, 3, 4, 5, 6]);
+            await Resolve<IFileUtil>(true).Write(source, [1, 2, 3, 4, 5, 6]);
             FirmwareDownload stored = await cache.Store(source, filename, firmware, default);
             string directory = Path.GetDirectoryName(stored.FilePath)!;
             string receipt = Path.Combine(directory, "receipt.json");
-            string completedReceipt = await File.ReadAllTextAsync(receipt);
-            await File.WriteAllBytesAsync(Path.Combine(directory, ".interrupted.partial"), [1, 2]);
+            string completedReceipt = await Resolve<IFileUtil>(true).Read(receipt);
+            await Resolve<IFileUtil>(true).Write(Path.Combine(directory, ".interrupted.partial"), [1, 2]);
             if ((await cache.FindOffering(firmware, "SN06", default))?.Sha256 != stored.Sha256)
                 throw new Exception("Completed disk cache was not reusable with an interrupted transfer alongside it.");
-            File.Delete(receipt);
+            await Resolve<IFileUtil>(true).Delete(receipt);
             if (await cache.FindOffering(firmware, "SN06", default) is not null)
                 throw new Exception("Unreceipted file was reused.");
-            await File.WriteAllTextAsync(receipt, completedReceipt);
-            await File.WriteAllBytesAsync(stored.FilePath, [1, 2]);
+            await Resolve<IFileUtil>(true).Write(receipt, completedReceipt);
+            await Resolve<IFileUtil>(true).Write(stored.FilePath, [1, 2]);
             if (await cache.FindOffering(firmware, "SN06", default) is not null)
                 throw new Exception("Truncated package was reused.");
         }
-        finally { File.Delete(source); }
+        finally { await Resolve<IFileUtil>(true).Delete(source); }
     }
 
     [Test]
@@ -51,7 +52,7 @@ public sealed class FirmwareRemoteCacheTests(Host host) : HostedUnitTest(host)
         var filename = $"test-{Guid.NewGuid()}-SN06.bin";
         try
         {
-            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await Resolve<IFileUtil>(true).Write(source, [1, 2, 3, 4]);
             FirmwareDownload stored = await cache.Store(source, filename, first, default);
             if ((await cache.FindOffering(second, "SN06", default))?.Sha256 != stored.Sha256)
                 throw new Exception("Changed serial and certificate key prevented offering reuse.");
@@ -59,16 +60,16 @@ public sealed class FirmwareRemoteCacheTests(Host host) : HostedUnitTest(host)
                 await cache.FindOffering(second with { Title = "Other family" }, "SN06", default) is not null ||
                 await cache.FindOffering(second with { Description = "4KN only" }, "SN06", default) is not null)
                 throw new Exception("Different offering reused cached bytes.");
-            await File.WriteAllBytesAsync(source, [5, 6, 7, 8]);
+            await Resolve<IFileUtil>(true).Write(source, [5, 6, 7, 8]);
             await cache.Store(source, filename, first, default);
             if (await cache.FindOffering(second, "SN06", default) is not null)
                 throw new Exception("Ambiguous cache content accepted.");
-            await File.WriteAllBytesAsync(stored.FilePath, [9, 9, 9, 9]);
+            await Resolve<IFileUtil>(true).Write(stored.FilePath, [9, 9, 9, 9]);
             FirmwareDownload? remaining = await cache.FindOffering(second, "SN06", default);
             if (remaining is null || remaining.Sha256 == stored.Sha256)
                 throw new Exception("Corrupt entry was not rejected.");
         }
-        finally { File.Delete(source); }
+        finally { await Resolve<IFileUtil>(true).Delete(source); }
     }
 
     [Test]
@@ -82,16 +83,16 @@ public sealed class FirmwareRemoteCacheTests(Host host) : HostedUnitTest(host)
         string source = Path.Combine(Path.GetTempPath(), $"firmware-{Guid.NewGuid()}.bin");
         try
         {
-            await File.WriteAllBytesAsync(source, [1, 2, 3, 4]);
+            await Resolve<IFileUtil>(true).Write(source, [1, 2, 3, 4]);
             FirmwareDownload stored = await cache.Store(source, "firmware-SN06.bin", first, default, identity);
             if ((await cache.FindValidated(second, identity, default))?.Sha256 != stored.Sha256)
                 throw new Exception("Verified package was not shared across serials.");
             foreach (FirmwareRemoteIdentity changed in new[] { identity with { ETag = "\"different\"" }, identity with { Length = 5 }, identity with { Url = "https://www.seagate.com/other.bin" } })
                 if (await cache.FindValidated(second, changed, default) is not null) throw new Exception("Mismatched resource reused cached bytes.");
-            await File.WriteAllBytesAsync(stored.FilePath, [5, 6, 7, 8]);
+            await Resolve<IFileUtil>(true).Write(stored.FilePath, [5, 6, 7, 8]);
             if (await cache.FindValidated(second, identity, default) is not null) throw new Exception("Corrupt package reused.");
         }
-        finally { File.Delete(source); }
+        finally { await Resolve<IFileUtil>(true).Delete(source); }
     }
 
     [Test]
@@ -106,7 +107,7 @@ public sealed class FirmwareRemoteCacheTests(Host host) : HostedUnitTest(host)
     public async Task BrowserTransferRecordsValidatorAndHeadTransfersNoBody()
     {
         using IPlaywright playwright = await Playwright.CreateAsync();
-        Skip.Unless(File.Exists(playwright.Chromium.ExecutablePath), "Install Chromium to run download integration tests.");
+        Skip.Unless(await Resolve<IFileUtil>(true).Exists(playwright.Chromium.ExecutablePath), "Install Chromium to run download integration tests.");
         await using var server = new LocalFirmwareServer();
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new() { Headless = true, Channel = "chromium" });
         await using IBrowserContext context = await browser.NewContextAsync(new() { AcceptDownloads = true });

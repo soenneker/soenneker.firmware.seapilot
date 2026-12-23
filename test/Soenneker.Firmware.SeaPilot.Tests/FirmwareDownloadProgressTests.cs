@@ -1,3 +1,4 @@
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.IO;
 using System.Text.Json;
@@ -49,7 +50,7 @@ public sealed class FirmwareDownloadProgressTests(Host host) : HostedUnitTest(ho
     public async Task ChromiumProgressPreservesPlaywrightDownload()
     {
         using IPlaywright playwright = await Playwright.CreateAsync();
-        Skip.Unless(File.Exists(playwright.Chromium.ExecutablePath), "Install Playwright Chromium to run the browser telemetry integration test.");
+        Skip.Unless(await Resolve<IFileUtil>(true).Exists(playwright.Chromium.ExecutablePath), "Install Playwright Chromium to run the browser telemetry integration test.");
         await using IBrowser browser = await playwright.Chromium.LaunchAsync(new() { Headless = true, Channel = "chromium" });
         await using IBrowserContext context = await browser.NewContextAsync(new() { AcceptDownloads = true });
         IPage page = await context.NewPageAsync();

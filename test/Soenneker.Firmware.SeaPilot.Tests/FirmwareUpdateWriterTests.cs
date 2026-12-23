@@ -1,3 +1,4 @@
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,7 +28,7 @@ public sealed class FirmwareUpdateWriterTests(Host host) : HostedUnitTest(host)
             FirmwareImageSelection image = await Resolve<FirmwarePackageResolver>(true).Prepare(package, default);
             return new FirmwareUpdateResult { Drive = Drive(serial, "SN04"), Package = package, Image = image };
         }
-        finally { File.Delete(source); }
+        finally { await Resolve<IFileUtil>(true).Delete(source); }
     }
 
     private static OpenSeaChestDrive Drive(string serial, string revision, string? handle = null) => new()

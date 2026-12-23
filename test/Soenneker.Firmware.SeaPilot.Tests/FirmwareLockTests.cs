@@ -1,3 +1,5 @@
+using Soenneker.Utils.Directory.Abstract;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -23,7 +25,7 @@ public sealed class FirmwareLockTests(Host host) : HostedUnitTest(host)
     {
         string cacheDirectory = Resolve<IOptions<SeaPilotOptions>>(true).Value.CacheDirectory;
         string lockPath = update ? Resolve<FirmwareUpdateLock>(true).FilePath : Path.Combine(cacheDirectory, "cache.lock");
-        try { Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!); }
+        try { await Resolve<IDirectoryUtil>(true).Create(Path.GetDirectoryName(lockPath)!); }
         catch (UnauthorizedAccessException) { Skip.Unless(false, "Machine-wide update lock requires administrator/root access."); }
         var output = new DirectoryInfo(AppContext.BaseDirectory);
         string configuration = output.Parent!.Name;
@@ -58,7 +60,7 @@ public sealed class FirmwareLockTests(Host host) : HostedUnitTest(host)
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
             await second;
             if (!terminateOwner && process.ExitCode != 0) throw new Exception("Lock probe failed.");
-            if (!File.Exists(lockPath)) throw new Exception("Lock file was deleted.");
+            if (!await Resolve<IFileUtil>(true).Exists(lockPath)) throw new Exception("Lock file was deleted.");
         }
         finally
         {
@@ -86,9 +88,9 @@ public sealed class FirmwareLockTests(Host host) : HostedUnitTest(host)
             catch (OperationCanceledException) { }
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await using FileLockLease next = await new FileLock(path).Acquire(deadline.Token);
-            if (!File.Exists(path)) throw new Exception("Lock file must persist across leases.");
+            if (!await Resolve<IFileUtil>(true).Exists(path)) throw new Exception("Lock file must persist across leases.");
         }
-        finally { File.Delete(path); }
+        finally { await Resolve<IFileUtil>(true).Delete(path); }
     }
 
     private async Task WaitForUpdateLock(CancellationToken token)

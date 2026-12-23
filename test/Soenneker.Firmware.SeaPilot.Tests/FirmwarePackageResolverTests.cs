@@ -1,3 +1,5 @@
+using Soenneker.Utils.Directory.Abstract;
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -51,7 +53,7 @@ public sealed class FirmwarePackageResolverTests(Host host) : HostedUnitTest(hos
     public async Task ExtractsAndRetainsOnlySelectedImageForReuse()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"seapilot-package-{Guid.NewGuid()}");
-        Directory.CreateDirectory(directory);
+        await Resolve<IDirectoryUtil>(true).Create(directory);
         string source = Path.Combine(directory, "Exos-SN06.zip");
         try
         {
@@ -65,10 +67,10 @@ public sealed class FirmwarePackageResolverTests(Host host) : HostedUnitTest(hos
             var resolver = Resolve<FirmwarePackageResolver>(true);
             FirmwareImageSelection first = await resolver.Prepare(package, default);
             FirmwareImageSelection second = await resolver.Prepare(package, default);
-            if (first != second || first.TargetRevision != "SN06" || first.Sha256.Length != 64 || !File.Exists(first.FilePath))
+            if (first != second || first.TargetRevision != "SN06" || first.Sha256.Length != 64 || !await Resolve<IFileUtil>(true).Exists(first.FilePath))
                 throw new Exception("Extracted image was not retained and reused.");
         }
-        finally { Directory.Delete(directory, true); }
+        finally { await Resolve<IDirectoryUtil>(true).Delete(directory); }
     }
 
     [Test]
@@ -79,7 +81,7 @@ public sealed class FirmwarePackageResolverTests(Host host) : HostedUnitTest(hos
         var release = new FirmwareRelease { SerialNumber = "FIXTURE", Title = "Official package", DownloadUri = new Uri("https://www.seagate.com/fixture.zip") };
         FirmwareDownload package = await Resolve<FirmwareFileStore>(true).Inspect(path!, Path.GetFileName(path!), release, long.MaxValue, default);
         FirmwareImageSelection image = await Resolve<FirmwarePackageResolver>(true).Prepare(package, default);
-        if (image.TargetRevision != "TN04" || !File.Exists(image.FilePath)) throw new Exception("Official package resolution failed.");
+        if (image.TargetRevision != "TN04" || !await Resolve<IFileUtil>(true).Exists(image.FilePath)) throw new Exception("Official package resolution failed.");
         Console.WriteLine($"Prepared {image.FilePath}, SHA256 {image.Sha256}");
     }
 }

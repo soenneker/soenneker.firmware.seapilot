@@ -1,3 +1,4 @@
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -91,15 +92,15 @@ public sealed class FirmwareUpdateTests(Host host) : HostedUnitTest(host)
         {
             foreach (byte[] header in new byte[][] { [77, 90, 0, 0], [80, 75, 3, 4], [127, 69, 76, 70], [1] })
             {
-                await File.WriteAllBytesAsync(path, header);
+                await Resolve<IFileUtil>(true).Write(path, header);
                 try { await store.ValidateRawImage(path, CancellationToken.None); }
                 catch (InvalidDataException) { continue; }
                 throw new Exception("Non-image was accepted.");
             }
-            await File.WriteAllBytesAsync(path, [1, 2, 3, 4]);
+            await Resolve<IFileUtil>(true).Write(path, [1, 2, 3, 4]);
             await store.ValidateRawImage(path, CancellationToken.None);
         }
-        finally { File.Delete(path); }
+        finally { await Resolve<IFileUtil>(true).Delete(path); }
     }
     [Test]
     public void DiscoveryFailureCannotAuthorizeFirmwareOperations()
